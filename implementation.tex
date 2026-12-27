@@ -131,6 +131,35 @@ The related model sheet is available at
 All proposal-model results are therefore calibrated simulations from STC
 points plus assumptions, not an independent datasheet validation.
 
+\subsection{MATLAB--Python integration feasibility}
+MathWorks provides the MATLAB Engine API for Python. With MATLAB installed
+and its Engine API installed into the project's Python environment, the
+documented connection pattern is:
+\begin{verbatim}
+import matlab.engine
+eng = matlab.engine.start_matlab()
+\end{verbatim}
+This workspace has no \texttt{matlab} or \texttt{simulink} executable, and
+neither the \texttt{matlab} nor \texttt{matlabengine} Python module is
+available. Therefore no Engine, Simulink, or Simscape run was possible here;
+no MATLAB-derived result is included in the CSVs. The Engine is an interface
+to an installed MATLAB product, not a standalone Python PV model. See the
+\href{https://www.mathworks.com/help/matlab/matlab_external/install-the-matlab-engine-for-python.html}{official Engine installation documentation}.
+
+Two MathWorks features are relevant if that runtime becomes available. The
+\href{https://www.mathworks.com/help/simscape-electrical/ug/solar-cell-parameter-extraction-from-data.html}{Solar Cell Parameter Extraction example}
+fits a Solar Cell block against measured I--V data using MATLAB optimization;
+it could help estimate a block's parameters once a measured KD213GX-LP curve
+is obtained, but it cannot manufacture missing measurements or uniquely
+identify this study's assumed double-diode model from the proposal's sparse
+STC points. The
+\href{https://www.mathworks.com/help/simscape-electrical/ug/solar-pv-system-maximum-power-point-tracking-using-boost-converter.html}{Simscape Electrical PV/boost-converter example}
+could provide a circuit-level dynamic experiment. Its reduced solar-plant
+subsystem assumes uniform irradiance and temperature across panels, so it
+would not independently validate the cell- and module-mismatch cases here.
+Both are candidate follow-up tools, not evidence that the present
+parameter-identification or hardware-validation limitations are resolved.
+
 \subsection{Supplied and corrected scenario sets}
 The supplied \texttt{All\_Data} sheet has 50 cases and 54 irradiance plus 54
 temperature values per case. Its actual regime counts are 1 uniform,

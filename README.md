@@ -27,6 +27,25 @@ constitute controller hardware validation. See
 [`implementation.tex`](implementation.tex) for measured outputs and remaining
 assumptions.
 
+## Optional MATLAB integration
+
+MathWorks provides the [MATLAB Engine API for Python](https://www.mathworks.com/help/matlab/matlab_external/install-the-matlab-engine-for-python.html),
+which lets Python call functions in an installed MATLAB session with
+`import matlab.engine; matlab.engine.start_matlab()`. It is not a standalone
+Python PV solver: it requires an accessible MATLAB installation and its Engine
+API installed for the selected Python interpreter.
+
+This workspace has no `matlab` or `simulink` executable and no `matlab` /
+`matlabengine` Python module, so this study does not claim MATLAB-derived
+results. MathWorks' [Solar Cell Parameter Extraction example](https://www.mathworks.com/help/simscape-electrical/ug/solar-cell-parameter-extraction-from-data.html)
+uses measured I--V data to fit a Solar Cell block; it cannot resolve the
+missing KD213GX-LP measurements from the proposal's sparse STC points. The
+[PV/boost-converter example](https://www.mathworks.com/help/simscape-electrical/ug/solar-pv-system-maximum-power-point-tracking-using-boost-converter.html)
+could support circuit-level dynamic tests, but its reduced plant assumes
+uniform irradiance and temperature across panels. Exact module curves,
+shading data, and an installed MATLAB/Simulink/Simscape environment would
+still be needed for those follow-up tests.
+
 ## Reproduce
 
 Requires Python 3.10 or later and `uv`.

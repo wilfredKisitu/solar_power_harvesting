@@ -124,3 +124,27 @@ private reasoning.
   module/string mismatch and bypass behavior, a sensor-only online MPPT and
   circuit-level converter model, and physical or field validation.
 
+## MATLAB and Python integration assessment
+
+- Investigated the official [MATLAB Engine API for Python](https://www.mathworks.com/help/matlab/matlab_external/install-the-matlab-engine-for-python.html).
+  It enables Python to call an installed MATLAB session; it is not itself a
+  standalone MATLAB runtime or PV model.
+- Checked the local environment: `command -v matlab` and
+  `command -v simulink` returned no executable; the active project's Python
+  environment reports neither `matlab` nor `matlabengine` importable. No
+  Engine or Simulink experiment could therefore be run, and no MATLAB
+  dependency or untested adapter was added.
+- Reviewed MathWorks' [Solar Cell Parameter Extraction example](https://www.mathworks.com/help/simscape-electrical/ug/solar-cell-parameter-extraction-from-data.html).
+  It fits a Solar Cell block to measured I--V data, so it may assist after
+  obtaining an exact KD213GX-LP curve; it cannot supply the absent curve or
+  identify the assumed double-diode parameterization from sparse STC points.
+- Reviewed the [Simscape Electrical PV/boost-converter example](https://www.mathworks.com/help/simscape-electrical/ug/solar-pv-system-maximum-power-point-tracking-using-boost-converter.html).
+  It offers a route to circuit-level simulation when the required products
+  and parameters are available, but its reduced solar plant assumes uniform
+  irradiance and temperature across panels. It would need modification for
+  the cell-/module-mismatch experiments and would still not replace physical
+  validation.
+- Updated `implementation.tex` and `README.md` with the API setup concept,
+  feature suitability, sources, current availability check, and explicit
+  non-use. No MATLAB-derived results are mixed into the reported experiments.
+
