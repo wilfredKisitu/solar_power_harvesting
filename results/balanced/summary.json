@@ -1,0 +1,150 @@
+{
+  "scenario_count": 50,
+  "trials_per_scenario_condition": 30,
+  "root_seed": 20261227,
+  "conditions": [
+    "noise_free",
+    "50dB",
+    "40dB",
+    "30dB"
+  ],
+  "success_threshold_relative_error_pct": 1.0,
+  "primary_summary": [
+    {
+      "snr_db": "noise_free",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 98.8,
+      "mean_efficiency_pct": 99.94841424570397,
+      "median_efficiency_pct": 99.99999992473897,
+      "efficiency_q1_pct": 99.99999965538234,
+      "efficiency_q3_pct": 99.99999998759407,
+      "median_convergence_iteration": 1.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.7287495031487197
+    },
+    {
+      "snr_db": "noise_free",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 100.0,
+      "mean_efficiency_pct": 99.99805352798943,
+      "median_efficiency_pct": 99.99850112811495,
+      "efficiency_q1_pct": 99.99708117414907,
+      "efficiency_q3_pct": 99.99893514490769,
+      "median_convergence_iteration": 97.5,
+      "median_iterations": 210.0,
+      "median_fitness_evaluations": 212.0,
+      "median_runtime_ms": 3.679249988636002
+    },
+    {
+      "snr_db": "50dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 98.2,
+      "mean_efficiency_pct": 99.87539620924561,
+      "median_efficiency_pct": 99.95620823538624,
+      "efficiency_q1_pct": 99.86946268559058,
+      "efficiency_q3_pct": 99.9907954648263,
+      "median_convergence_iteration": 1.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.7342495013726875
+    },
+    {
+      "snr_db": "50dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 98.46666666666667,
+      "mean_efficiency_pct": 99.51733320817708,
+      "median_efficiency_pct": 99.96035189599851,
+      "efficiency_q1_pct": 99.88077937576031,
+      "efficiency_q3_pct": 99.99202666894033,
+      "median_convergence_iteration": 95.0,
+      "median_iterations": 158.0,
+      "median_fitness_evaluations": 160.0,
+      "median_runtime_ms": 2.8811005176976323
+    },
+    {
+      "snr_db": "40dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 90.86666666666666,
+      "mean_efficiency_pct": 99.66012385800134,
+      "median_efficiency_pct": 99.84833311973225,
+      "efficiency_q1_pct": 99.5636496871924,
+      "efficiency_q3_pct": 99.96194618573494,
+      "median_convergence_iteration": 2.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.8176004852866754
+    },
+    {
+      "snr_db": "40dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 76.06666666666668,
+      "mean_efficiency_pct": 94.2516411190715,
+      "median_efficiency_pct": 99.76127962691677,
+      "efficiency_q1_pct": 99.08775428696323,
+      "efficiency_q3_pct": 99.95222908172894,
+      "median_convergence_iteration": 91.0,
+      "median_iterations": 140.0,
+      "median_fitness_evaluations": 142.0,
+      "median_runtime_ms": 3.472100492217578
+    },
+    {
+      "snr_db": "30dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 67.53333333333333,
+      "mean_efficiency_pct": 98.99892150032953,
+      "median_efficiency_pct": 99.54119135466439,
+      "efficiency_q1_pct": 98.6213406660849,
+      "efficiency_q3_pct": 99.90577787942291,
+      "median_convergence_iteration": 4.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.913300006184727
+    },
+    {
+      "snr_db": "30dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 36.6,
+      "mean_efficiency_pct": 82.37085300961634,
+      "median_efficiency_pct": 98.09351925353747,
+      "efficiency_q1_pct": 88.00013894309329,
+      "efficiency_q3_pct": 99.54359257254859,
+      "median_convergence_iteration": 79.0,
+      "median_iterations": 161.0,
+      "median_fitness_evaluations": 163.0,
+      "median_runtime_ms": 3.6404999991646037
+    }
+  ],
+  "paired_efficiency_difference": {
+    "noise_free": {
+      "mean_efficiency_difference_pct_points": 0.04963928228545049,
+      "cluster_bootstrap_95ci_low": 0.019411382286895196,
+      "cluster_bootstrap_95ci_high": 0.08774466345912396
+    },
+    "50dB": {
+      "mean_efficiency_difference_pct_points": -0.3580630010685096,
+      "cluster_bootstrap_95ci_low": -0.6981433637470542,
+      "cluster_bootstrap_95ci_high": -0.08542574474889293
+    },
+    "40dB": {
+      "mean_efficiency_difference_pct_points": -5.408482738929836,
+      "cluster_bootstrap_95ci_low": -7.290517921839325,
+      "cluster_bootstrap_95ci_high": -3.7539208723740733
+    },
+    "30dB": {
+      "mean_efficiency_difference_pct_points": -16.628068490713186,
+      "cluster_bootstrap_95ci_low": -20.56821674969897,
+      "cluster_bootstrap_95ci_high": -13.006699244574627
+    }
+  },
+  "ablation_summary": [],
+  "balanced_seed": 123
+}

@@ -1,0 +1,374 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{longtable}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+\title{Reimplementation and Experimental Evaluation of SuGD for PV MPPT}
+\author{Reproducible computational study}
+\date{27 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report reimplements the supplied PV model and SuGD/PSO comparison as a
+testable Python package, reruns the 50 supplied cell-level cases with
+independent PSO seeds, evaluates voltage/current measurement noise, and
+performs algorithm ablations. The source proposal and sample notebook do not
+specify the same PV plant: the proposal requests a KD213GX-LP double-diode
+array, while the workbook and notebook implement a 54-cell, single-diode
+module. We therefore reproduce the latter data/model and explicitly avoid
+claiming KD213GX-LP or converter-level validation. On the supplied
+noise-free cases, normalized SuGD reached the 1\% global-peak criterion in
+all runs, with fewer objective evaluations than 12-particle PSO but a longer
+median Python runtime. The measured-noise trials show material degradation,
+particularly at 30 dB. A corrected balanced 50-case supplement is also run
+because the supplied workbook contains only one uniform case. Results are
+simulation evidence, not hardware validation.
+\end{abstract}
+
+\section{Scope, sources, and reproduction}
+The local proposal is \texttt{old/MPPT\_algorithm\_updated\_document.pdf}; the
+sample implementation is \texttt{old/pv\_modeling\_two.ipynb}. The
+implementation is under \texttt{src/mppt\_study/}, focused tests are under
+\texttt{tests/}, and run-level outputs are under \texttt{results/}. The legacy
+notebooks, workbooks, figures, and PDFs were moved without deleting their
+contents to \texttt{old/}.
+
+Reproduce the study using Python 3.10+ and \texttt{uv}:
+\begin{verbatim}
+uv sync --extra test
+uv run pytest
+uv run mppt-study --input old/pv_50_control_experiments.xlsx \
+  --output results --trials 30
+\end{verbatim}
+The default command runs the original workbook benchmark, all listed
+ablations, and a balanced synthetic supplement. Seeds are fixed for the
+numerical runs; measured wall-clock time is machine- and load-dependent.
+
+\section{Plant model and input data}
+\subsection{Reproduced model}
+The reimplementation uses the legacy notebook's reference values:
+\(I_{sc}=8.21\) A, \(V_{oc}=32.9\) V, \(N_s=54\), \(N_p=1\),
+\(R_s=0.221\,\Omega\), \(R_{sh}=415.405\,\Omega\), diode ideality \(n=1.3\),
+temperature coefficient \(k_i=0.0032\) A/K, reference temperature
+\(T_r=298.15\) K, reference irradiance \(G_r=1000\) W/m\(^2\), and bandgap
+\(E_g=1.1\) eV. The photocurrent and saturation current follow the
+temperature/irradiance relationships in the notebook. For a substring with
+\(N_s'\) series cells and \(N_p'\) parallel strings, current is obtained from
+the implicit one-diode equation
+\[
+I = N_p' I_{ph} -
+N_p' I_0\left[\exp\left(
+\frac{V+IR_s'}{N_s'nV_T}\right)-1\right]
+-\frac{V+IR_s'}{R_{sh}'}.
+\]
+The notebook's resistance scaling is retained:
+\(R_s',R_{sh}' \propto (N_s'/N_s)(N_p/N_p')\).
+
+Cell irradiance and temperature are averaged within each bypass-protected
+substring. The substring curves are connected in series; a substring at or
+above its short-circuit current is represented by zero voltage at the
+transition and then a fixed reverse bypass drop of 0.7 V. The implementation
+uses a current sweep and vectorized bisection of the monotone diode equation
+(48 iterations per substring) and samples up to 2500 current points. The MPP
+reference is the maximum of the resulting sampled \(P=VI\) curve. Reproduction
+checks recover the workbook's first-case values \(V_{mpp}=25.40068145\) V and
+\(P_{mpp}=166.4134170\) W within the test tolerance; the second case also
+matches its stored 82.315748 W maximum to floating-point precision.
+
+\subsection{Supplied and corrected scenario sets}
+The supplied \texttt{All\_Data} sheet has 50 cases and 54 irradiance plus 54
+temperature values per case. Its actual regime counts are 1 uniform,
+10 micro-shading, 10 gradient, 10 alternating-severe, and 19
+clustered/noisy-mismatch cases. This is a material imbalance: the legacy
+generator tests \texttt{regime == 0 and exp\_id < 5}, so only \texttt{EXP\_01}
+is labeled uniform, and later regime-zero samples fall into the final mixed
+case branch.
+
+The original workbook is retained unchanged for direct reproducibility. To
+measure sensitivity to that data-design defect, the package additionally
+creates 50 seeded synthetic cases with ten cases in each of the five regimes.
+The supplementary generator guarantees that every substring partition sums
+to 54 cells, replacing the notebook's unbounded retry-loop partition sampler.
+These added cases are reported separately and are not represented as measured
+or supplied data.
+
+\section{MPPT methods}
+\subsection{SuGD}
+Power maximization is converted to minimization of \(f(V)=-P(V)\). The
+sampled objective is linearly interpolated. To avoid mixing volts and watts
+in the update/stopping rule, the default implementation maps the voltage
+interval to \(x\in[0,1]\) and divides the objective by
+\(\max |P|\). With \(x_1=0\), \(x_2=1\), it calculates
+\[
+F(x_2,x_1)=\frac{f(x_1)-f(x_2)}{x_1-x_2},\qquad
+m=|x_2-x_1|(1+|F|).
+\]
+While \(m>\eta\), it updates \(x_1\) if \(f(x_2)-f(x_1)<0\):
+\[
+x_1 \leftarrow x_1-\alpha(x_1-x_2)(1-F),
+\]
+and otherwise updates \(x_2\):
+\[
+x_2 \leftarrow x_2-\alpha(x_2-x_1)(1+F).
+\]
+The reported estimate is the final \(x_1\), following the proposal's
+pseudocode. The default is \(\alpha=0.03\), \(\eta=10^{-3}\), with a 1000
+iteration safety limit. A no-progress update is exposed as a stagnation
+stop rather than silently treated as tolerance convergence. Algorithm
+results carry actual iteration and objective-evaluation counts.
+
+\subsection{PSO}
+PSO searches the same scalar voltage interval and interpolated curve. The
+default swarm has 12 particles, 35 iterations, linearly decreasing inertia
+\(w=0.7\) to \(0.2\), \(c_1=1.5\), \(c_2=1.8\), and velocity clipping at 0.15
+of the voltage span. Baseline trials use seeded random initial positions;
+the initialization ablation uses equally spaced positions. The tracked
+estimate is the best observed particle value. The exact implemented number
+of objective calls is \(12\times35=420\) per run; this count excludes PV
+curve construction and is not an instruction count.
+
+\section{Experimental protocol and metrics}
+Both trackers receive each same underlying curve. The primary supplied-data
+experiment contains 50 cases, 30 trials per case, and four conditions:
+noise-free, 50 dB, 40 dB, and 30 dB. Thus each algorithm has 6000 primary
+results. Noise runs add independent Gaussian noise to voltage and current
+measurements, with each channel's standard deviation set from its signal RMS
+and the selected SNR. The optimization domain remains the commanded voltage
+grid; the noisy measured voltage/current product is the observed objective.
+This keeps control actions within the model's physical domain while retaining
+sensor perturbation in the fitness data.
+The primary/noise root seed is 20261227; the balanced supplement has a
+separate scenario-generation seed of 123. Each PSO trial and paired noise
+realization is derived deterministically from the root seed and its
+case/condition/trial indices. Noise-free SuGD has no randomized initialization.
+
+The realized power is evaluated by interpolating the unperturbed curve at the
+algorithm's chosen command voltage. Efficiency is
+\(100P_{tracked,real}/P_{GMPP}\). A run is successful if its final realized
+power is within 1\% of the sampled reference GMPP. Persistent convergence
+iteration is the first point in the recorded best-voltage trajectory from
+which every later recorded point remains within that threshold; a run that
+does not finish successful has no such value. Wall-clock time covers only the
+tracker call, not data loading, model creation, or sensor-noise generation.
+
+Reported summaries include success rate, mean/median efficiency, efficiency
+interquartile range, median convergence and iteration counts, number of
+fitness evaluations, and median Python runtime. Paired efficiency differences
+use the same scenario/trial/noise realization for both algorithms. Their
+95\% intervals are percentile cluster-bootstrap intervals (4000 resamples of
+scenario means), so scenario clusters, rather than individual runs, are the
+resampling unit. Runtime figures are descriptive and not hardware-comparable.
+
+\section{Results}
+\subsection{Supplied 50-case benchmark}
+Table~\ref{tab:primary} reports the generated 1500 results per algorithm and
+condition. The success threshold is the 1\% terminal realized-power rule.
+SuGD's no-noise success rate is 100\%; it uses fewer fitness evaluations than
+the 12-particle PSO, but has more iterations and higher median wall-clock
+runtime in this Python implementation. As sensor noise rises, PSO has higher
+success rates and mean realized efficiency in this protocol. At 30 dB, the
+SuGD median remains high while the mean falls substantially, indicating a
+lower-tail failure mode rather than uniformly poor tracking. At 30 dB, SuGD
+hit its iteration cap in 242/1500 runs and stagnated in 859/1500; only
+399/1500 stopped by the requested tolerance.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\caption{Primary results on supplied cases; medians across 1500 runs per
+algorithm/condition.}
+\label{tab:primary}
+\begin{tabular}{llrrrrr}
+\toprule
+Condition & Method & Success (\%) & Mean eff. (\%) & Median eff. (\%) &
+Median evals & Median ms\\
+\midrule
+No noise & PSO  & 98.87 & 99.974 & 100.000 & 420 & 2.34\\
+No noise & SuGD & 100.00 & 99.998 & 99.998 & 212 & 3.10\\
+50 dB & PSO  & 98.13 & 99.874 & 99.954 & 420 & 2.31\\
+50 dB & SuGD & 97.93 & 99.436 & 99.958 & 160 & 2.46\\
+40 dB & PSO  & 92.87 & 99.673 & 99.866 & 420 & 2.36\\
+40 dB & SuGD & 76.47 & 92.292 & 99.790 & 139 & 2.75\\
+30 dB & PSO  & 67.80 & 98.962 & 99.556 & 420 & 2.38\\
+30 dB & SuGD & 34.80 & 81.895 & 97.504 & 161 & 2.73\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 30 dB success rates by supplied regime are shown in
+Table~\ref{tab:regimefailures}. Note that the uniform row is only one
+irradiance/temperature profile repeated with different sensor-noise samples.
+\begin{table}[ht]
+\centering
+\scriptsize
+\caption{30 dB terminal success by supplied regime.}
+\label{tab:regimefailures}
+\begin{tabular}{lrrr}
+\toprule
+Regime & Cases & PSO success (\%) & SuGD success (\%)\\
+\midrule
+Uniform baseline & 1 & 93.33 & 53.33\\
+Micro-shading & 10 & 69.67 & 40.33\\
+Gradient multi-step & 10 & 55.33 & 28.67\\
+Alternating severe mismatch & 10 & 75.67 & 35.67\\
+Clustered/noisy mismatch & 19 & 67.89 & 33.68\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Paired mean efficiency differences (SuGD minus PSO, percentage points) and
+scenario-cluster 95\% intervals were: no noise \(+0.024\)
+\([+0.004,+0.047]\); 50 dB \(-0.437\) \([-0.801,-0.135]\); 40 dB
+\(-7.380\) \([-9.708,-5.287]\); and 30 dB \(-17.067\)
+\([-21.291,-13.166]\). The no-noise interval is numerically positive but
+small; it does not establish a practically meaningful efficiency advantage.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{results/tracking_summary.png}
+\caption{Realized tracking efficiency and 1\%-threshold success rate over
+the supplied-data noise conditions.}
+\label{fig:primary}
+\end{figure}
+
+\subsection{Ablation studies}
+SuGD scaling and tolerance are deterministic on the noise-free inputs; one
+run per case is sufficient to repeat their identical algorithmic trajectory.
+PSO ablations use 30 seeds per case (1500 runs per configuration).
+Table~\ref{tab:ablations} lists all executed variants. Normalized SuGD lowered
+the median evaluations from 311 to 212 relative to raw volts/watts while
+retaining 100\% success on these inputs. The raw variant's 100\% success is
+specific to this cohort; normalization is principally a unit-invariance and
+conditioning safeguard, not evidence that the underlying update was
+universally defective. Tightening \(\eta\) increased work and marginally
+increased efficiency. Increasing PSO swarm size improved this cohort's
+success rate while linearly increasing objective evaluations. Uniformly
+spread initial particles changed success only from 98.87\% to 98.93\%.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\caption{Noise-free ablations; results aggregate all 50 cases.}
+\label{tab:ablations}
+\begin{tabular}{llrrrr}
+\toprule
+Ablation & Variant & Runs & Success (\%) & Mean eff. (\%) & Median evals\\
+\midrule
+SuGD scaling & Normalized & 50 & 100.00 & 99.998 & 212\\
+SuGD scaling & Legacy raw & 50 & 100.00 & 100.000 & 311\\
+SuGD tolerance & \(\eta=10^{-2}\) & 50 & 100.00 & 99.841 & 137\\
+SuGD tolerance & \(\eta=10^{-3}\) & 50 & 100.00 & 99.998 & 212\\
+SuGD tolerance & \(\eta=10^{-4}\) & 50 & 100.00 & 100.000 & 287\\
+PSO swarm size & 6 particles & 1500 & 95.00 & 99.676 & 210\\
+PSO swarm size & 12 particles & 1500 & 98.40 & 99.963 & 420\\
+PSO swarm size & 24 particles & 1500 & 99.87 & 99.998 & 840\\
+PSO initialization & Random & 1500 & 98.87 & 99.974 & 420\\
+PSO initialization & Spread & 1500 & 98.93 & 99.983 & 420\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Balanced supplementary benchmark}
+The balanced, generated cohort results are stored independently in
+\texttt{results/balanced/}. Its direction of effect is consistent with the
+provided workbook: noise-free SuGD is successful on all runs with fewer
+objective calls, while at 40/30 dB PSO has the higher success rate and mean
+realized efficiency. The results are not pooled with the supplied workbook.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\caption{Balanced supplementary cohort; 1500 runs per method/condition.}
+\label{tab:balanced}
+\begin{tabular}{llrrrrr}
+\toprule
+Condition & Method & Success (\%) & Mean eff. (\%) & Median eff. (\%) &
+Median evals & Median ms\\
+\midrule
+No noise & PSO  & 98.80 & 99.948 & 100.000 & 420 & 2.73\\
+No noise & SuGD & 100.00 & 99.998 & 99.999 & 212 & 3.68\\
+50 dB & PSO  & 98.20 & 99.875 & 99.956 & 420 & 2.73\\
+50 dB & SuGD & 98.47 & 99.517 & 99.960 & 160 & 2.88\\
+40 dB & PSO  & 90.87 & 99.660 & 99.848 & 420 & 2.82\\
+40 dB & SuGD & 76.07 & 94.252 & 99.761 & 142 & 3.47\\
+30 dB & PSO  & 67.53 & 98.999 & 99.541 & 420 & 2.91\\
+30 dB & SuGD & 36.60 & 82.371 & 98.094 & 163 & 3.64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Paired mean efficiency differences for the balanced cohort were \(+0.050\)
+percentage points at no noise (95\% interval \(+0.019\) to \(+0.088\)),
+\(-0.358\) at 50 dB (\(-0.698\) to \(-0.085\)), \(-5.408\) at 40 dB
+(\(-7.291\) to \(-3.754\)), and \(-16.628\) at 30 dB
+(\(-20.568\) to \(-13.007\)). The confirmation on the balanced generated inputs
+reduces the concern that the supplied workbook's regime imbalance alone
+created the noisy-condition result; it does not remove shared model or
+simulation limitations.
+
+\section{Limitations and potential failures}
+\begin{enumerate}
+\item \textbf{Proposal/model mismatch.} The proposal calls for a Kyocera
+KD213GX-LP, a 10-series-by-40-parallel array, and a double-diode model. Its
+parameter table does not specify enough double-diode quantities, and the
+provided sample-configuration PDF is a control-system diagram rather than a
+complete parameter sheet. The executable model instead retains the notebook's
+single-diode 54-cell module configuration. Results are not evidence for the
+proposal's 85.26 kW array, its DC/DC converter, or its voltage/current scale.
+\item \textbf{Simplified mismatch and bypass behavior.} Each bypass substring
+is represented by mean irradiance and temperature, with a fixed diode drop.
+Within-substring cell mismatch, reverse breakdown, hot-spot dynamics,
+temperature transients, and bypass-diode characteristics are not modeled.
+\item \textbf{Finite sampled reference.} The reference maximum is the highest
+point on a 2500-point sampled curve, not a closed-form/global continuous
+optimum. Curves and trackers share the same interpolated objective, avoiding
+an objective mismatch but leaving finite-grid resolution error.
+\item \textbf{Noise abstraction.} AWGN is applied to sampled sensor readings
+for one quasi-static curve. It is not a time-domain converter or closed-loop
+MPPT simulation; correlated noise, quantization, filtering, sensor bias,
+actuator limits, and abrupt irradiance transitions are excluded.
+\item \textbf{SuGD's finite numerical outcomes.} The method can terminate at
+its iteration cap or stagnate, especially with noisy objectives. Those cases
+are surfaced as stop reasons; they are not called successful merely because
+the loop exited. The reported convergence theorem is not a substitute for
+testing the finite-\(\eta\), finite-iteration implementation.
+\item \textbf{Dataset imbalance.} The original 50 cases have only one uniform
+scenario and 19 clustered/noisy scenarios. The balanced supplement addresses
+counts but is generated from the same assumptions and is not independent
+field data.
+\item \textbf{Runtime and complexity.} Objective evaluation counts are
+algorithm-specific, while the measured Python runtime includes interpreter
+and data-structure overhead. Neither is a measured embedded instruction
+count, energy use, memory peak, or hardware timing; the older notebook's
+analytical FLOP/memory estimates should not be read as profiling data.
+\item \textbf{Independent repetitions.} Noise-free SuGD is deterministic, so
+its 30 repeated primary runs reproduce one trajectory per scenario. The
+repeats are useful for protocol parity, but do not constitute 30 independent
+algorithmic random starts.
+\item \textbf{Success threshold.} A 1\% terminal realized-power tolerance is
+an explicit operational criterion selected for this reimplementation; the
+proposal does not provide a fully specified numerical steady-state envelope.
+Different tolerances can change success rates, as the \(\eta\) ablation
+demonstrates.
+\end{enumerate}
+
+\section{Conclusion}
+On the supplied noise-free model curves, normalized SuGD achieves the stated
+1\% terminal criterion with about half as many objective evaluations as the
+12-particle PSO, but the measured Python runtime is not lower. Under noisy
+fitness samples, its success and mean efficiency decline more than PSO's in
+this protocol, with many SuGD runs stopping through stagnation. Therefore the
+results support a narrow claim about low-evaluation noise-free optimization
+on this sampled 54-cell model, not a general claim of faster, noise-robust
+global MPPT or hardware suitability. The balanced supplement, archived
+inputs, raw run rows, focused tests, and executable commands make that claim
+independently checkable.
+
+\end{document}
