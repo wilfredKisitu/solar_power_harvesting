@@ -19,11 +19,14 @@
 This report reimplements the supplied PV model and SuGD/PSO comparison as a
 testable Python package, reruns the 50 supplied cell-level cases with
 independent PSO seeds, evaluates voltage/current measurement noise, and
-performs algorithm ablations. The source proposal and sample notebook do not
+performs algorithm ablations. It also adds a proposal-scale, STC-point-fitted
+double-diode model, shunt-resistance and curve-grid sensitivity analyses, and
+a deliberately qualified dynamic actuator proxy. The source proposal and sample notebook do not
 specify the same PV plant: the proposal requests a KD213GX-LP double-diode
 array, while the workbook and notebook implement a 54-cell, single-diode
-module. We therefore reproduce the latter data/model and explicitly avoid
-claiming KD213GX-LP or converter-level validation. On the supplied
+module. We therefore report both the reproduced legacy study and a calibrated
+but parameter-assumption-dependent proposal-scale simulation, and explicitly
+avoid claiming independent KD213GX-LP or converter-level validation. On the supplied
 noise-free cases, normalized SuGD reached the 1\% global-peak criterion in
 all runs, with fewer objective evaluations than 12-particle PSO but a longer
 median Python runtime. The measured-noise trials show material degradation,
@@ -46,10 +49,14 @@ uv sync --extra test
 uv run pytest
 uv run mppt-study --input old/pv_50_control_experiments.xlsx \
   --output results --trials 30
+uv run mppt-proposal-study --output results/proposal_model --trials 30
 \end{verbatim}
 The default command runs the original workbook benchmark, all listed
 ablations, and a balanced synthetic supplement. Seeds are fixed for the
 numerical runs; measured wall-clock time is machine- and load-dependent.
+The separate proposal-scale command runs the STC-calibrated double-diode
+extension, its parameter/grid sensitivity analyses, and the dynamic actuator
+proxy.
 
 \section{Plant model and input data}
 \subsection{Reproduced model}
@@ -81,6 +88,48 @@ reference is the maximum of the resulting sampled \(P=VI\) curve. Reproduction
 checks recover the workbook's first-case values \(V_{mpp}=25.40068145\) V and
 \(P_{mpp}=166.4134170\) W within the test tolerance; the second case also
 matches its stored 82.315748 W maximum to floating-point precision.
+
+\subsection{Proposal-scale double-diode extension}
+To directly address the plant mismatch, a second model is now implemented in
+\path{src/mppt_study/proposal_model.py}. It uses the proposal table's
+KD213GX-LP STC points: \(I_{sc}=7.84\) A, \(V_{oc}=36.3\) V,
+\(I_{mp}=7.35\) A, \(V_{mp}=29.0\) V, and \(P_{mp}=213.15\) W. The requested
+array scale is 10 modules in series and 40 strings in parallel. For the
+equivalent 54-series-cell module, the fitted equation is
+\[
+\begin{aligned}
+I ={}& I_{ph}
+-I_{01}\operatorname{expm1}\left(\frac{V+IR_s}{n_1N_sV_T}\right)\\
+&-I_{02}\operatorname{expm1}\left(\frac{V+IR_s}{n_2N_sV_T}\right)
+-\frac{V+IR_s}{R_{sh}}.
+\end{aligned}
+\]
+The fit solves for \(I_{ph},I_{01},I_{02},R_s\) from \(I_{sc}\), \(V_{oc}\),
+the MPP point, and the MPP stationarity constraint. It uses the proposal's
+reported \(n_1=0.98117\); \(n_2=2\) is an assumption. The source does not
+identify \(R_{sh}\), so the nominal fit assumes \(415.405\,\Omega\), carried
+over from the legacy model. Sensitivity runs use \(1000\) and \(5000\,\Omega\).
+These fitted values are not unique manufacturer parameters.
+
+The model solves each of the 54 cell voltages at common string current and
+models a fixed 0.7 V bypass clamp across three 18-cell substrings. The module
+curve is then scaled by 10 and 40. At STC, the nominal fitted model produces
+approximately 290.015 V, 293.985 A and 85.260 kW for the array, recovering
+the proposal's rounded 290 V and 85.26 kW. Cell mismatch inside the module is
+now represented rather than averaged away. The model still assumes identical
+irradiance profiles for every module and string and does not model reverse
+avalanche, so it does not invent module-to-module shading data that were not
+supplied.
+
+No verified public double-diode coefficient set or measured I--V curve for
+the exact KD213GX-LP was found. Consequently, the online thermal-current
+coefficient is borrowed only as a proxy from a different, nearby Kyocera
+KD215GX-LPU datasheet: 0.060\%/°C of its 8.78 A \(I_{sc}\), or approximately
+0.00527 A/°C. It is explicitly not asserted to be the KD213GX-LP coefficient.
+The related model sheet is available at
+\url{https://www.enfsolar.com/Product/pdf/Crystalline/5163b2eabaa26.pdf}.
+All proposal-model results are therefore calibrated simulations from STC
+points plus assumptions, not an independent datasheet validation.
 
 \subsection{Supplied and corrected scenario sets}
 The supplied \texttt{All\_Data} sheet has 50 cases and 54 irradiance plus 54
@@ -140,8 +189,9 @@ experiment contains 50 cases, 30 trials per case, and four conditions:
 noise-free, 50 dB, 40 dB, and 30 dB. Thus each algorithm has 6000 primary
 results. Noise runs add independent Gaussian noise to voltage and current
 measurements, with each channel's standard deviation set from its signal RMS
-and the selected SNR. The optimization domain remains the commanded voltage
-grid; the noisy measured voltage/current product is the observed objective.
+and the selected SNR. Voltage noise perturbs the measured voltage used to
+form fitness; it does not perturb the commanded voltage grid or action domain.
+The noisy measured voltage/current product is the observed objective.
 This keeps control actions within the model's physical domain while retaining
 sensor perturbation in the fitness data.
 The primary/noise root seed is 20261227; the balanced supplement has a
@@ -160,11 +210,30 @@ tracker call, not data loading, model creation, or sensor-noise generation.
 
 Reported summaries include success rate, mean/median efficiency, efficiency
 interquartile range, median convergence and iteration counts, number of
-fitness evaluations, and median Python runtime. Paired efficiency differences
-use the same scenario/trial/noise realization for both algorithms. Their
+fitness evaluations, and median Python runtime. Success rates are additionally
+recomputed at 0.1\%, 0.5\%, 1\%, 2\%, and 5\% terminal-power tolerances. Paired
+efficiency differences use the same scenario/trial/noise realization for both algorithms. Their
 95\% intervals are percentile cluster-bootstrap intervals (4000 resamples of
 scenario means), so scenario clusters, rather than individual runs, are the
 resampling unit. Runtime figures are descriptive and not hardware-comparable.
+
+The success threshold affects the apparent robustness, especially at 30 dB.
+For example, on supplied cases, relaxing the tolerance from 1\% to 5\% changes
+30 dB success from 67.80\% to 96.93\% for PSO and from 34.80\% to 63.60\% for
+SuGD; tightening it to 0.1\% gives 25.53\% and 12.53\%, respectively. The
+five-threshold CSV is emitted alongside the main summary, so the 1\% result
+should be read as one operating criterion, not a threshold-independent claim.
+
+\subsection{Dynamic actuator proxy}
+The proposal-scale study runs five balanced-regime representatives through a
+dynamic actuator proxy. Each has five 2 s states; irradiance scales are 0.35,
+1.0, 0.55, 1.1, and 0.3, and temperature offsets are 0, 5, 12, 8, and
+\(2\,^\circ\)C. The sensor-noise level is 40 dB. The optimizer sees a
+model-generated noisy P--V curve at each environmental transition. A
+first-order voltage response (0.15 s) with a 300 V/s slew limit follows its
+setpoint, and energy is integrated against the noiseless plant. This is a
+simulation proxy, not a sensor-only online MPPT loop or a validated converter
+topology.
 
 \section{Results}
 \subsection{Supplied 50-case benchmark}
@@ -313,50 +382,122 @@ reduces the concern that the supplied workbook's regime imbalance alone
 created the noisy-condition result; it does not remove shared model or
 simulation limitations.
 
+\subsection{Proposal-scale model and robustness addenda}
+The separate proposal-scale run uses the same balanced 50 generated scenarios
+and 30 trials per algorithm/condition, but constructs curves with the fitted
+double-diode 10s40p model. Table~\ref{tab:proposal-static} shows its 1\%
+success rates and mean realized efficiencies. As in the legacy model, the
+noisy-condition SuGD lower tail is more severe than PSO's; these runs verify
+the behavior under the calibrated simulated plant, not under measured
+KD213GX-LP hardware.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\caption{Proposal-scale calibrated simulation; each cell is success / mean
+realized efficiency (percent), 1500 runs per method/condition.}
+\label{tab:proposal-static}
+\begin{tabular}{lrr}
+\toprule
+Condition & PSO & SuGD\\
+\midrule
+No noise & 99.93 / 99.996 & 100.00 / 99.997\\
+50 dB & 99.87 / 99.916 & 97.67 / 98.873\\
+40 dB & 96.73 / 99.766 & 84.13 / 92.298\\
+30 dB & 74.40 / 99.198 & 47.93 / 77.084\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The threshold sensitivity is substantial in the proposal-scale 30 dB cohort
+as well: PSO/SuGD success is 74.40\%/47.93\% at the 1\% criterion, but
+98.07\%/69.13\% at 5\%, and 29.53\%/16.80\% at 0.1\%. The full five-threshold
+rates are in \path{results/proposal_model/success_threshold_sensitivity.csv}.
+
+The fitted nominal STC curve recovers the stated module/array scale, but
+parameter sensitivity is material for some shaded cases. Across the 50
+synthetic profiles, mean array MPP was 29.499 kW at assumed module
+\(R_{sh}=415.405\,\Omega\), 29.509 kW at \(1000\,\Omega\), and 29.587 kW at
+\(5000\,\Omega\). Relative to the nominal fit, the scenario-mean power change
+was \(+0.127\%\) and \(+0.615\%\), respectively; the largest absolute
+individual-scenario change reached about \(9.2\%\). This supports reporting
+the chosen shunt resistance as a modeling assumption rather than a measured
+property. Fit residuals across the tested Rsh fits were below
+\(1.2\times10^{-15}\) after normalization by \(I_{sc}\).
+
+Against the 10000-point curve reference, the 2500-point grid's maximum
+absolute MPP-power difference over 50 cases was \(0.00374\%\), while its
+maximum MPP-voltage difference was \(0.7161\) V; at 5000 points these were
+\(0.00103\%\) and \(0.2862\) V. The differences are numerically small in power
+but nonzero in voltage, so the 10000-point comparison is reported as
+resolution sensitivity rather than a continuous-optimum proof.
+
+The dynamic proxy produced 300 rows (five regimes, 30 trials and two
+algorithms). Across the 150 runs per algorithm, mean integrated energy
+efficiency was \(97.98\%\) for PSO and \(93.65\%\) for SuGD; median
+five-segment settling-time summaries were \(0.060\) s and \(0.095\) s.
+These results include the assumed actuator and curve-oracle behavior, and
+must not be interpreted as measured converter efficiency or online MPPT
+hardware performance. Full case-level records are retained in
+\texttt{results/proposal\_model/dynamic\_actuator\_runs.csv}.
+
 \section{Limitations and potential failures}
 \begin{enumerate}
-\item \textbf{Proposal/model mismatch.} The proposal calls for a Kyocera
-KD213GX-LP, a 10-series-by-40-parallel array, and a double-diode model. Its
-parameter table does not specify enough double-diode quantities, and the
-provided sample-configuration PDF is a control-system diagram rather than a
-complete parameter sheet. The executable model instead retains the notebook's
-single-diode 54-cell module configuration. Results are not evidence for the
-proposal's 85.26 kW array, its DC/DC converter, or its voltage/current scale.
-\item \textbf{Simplified mismatch and bypass behavior.} Each bypass substring
-is represented by mean irradiance and temperature, with a fixed diode drop.
-Within-substring cell mismatch, reverse breakdown, hot-spot dynamics,
-temperature transients, and bypass-diode characteristics are not modeled.
-\item \textbf{Finite sampled reference.} The reference maximum is the highest
-point on a 2500-point sampled curve, not a closed-form/global continuous
-optimum. Curves and trackers share the same interpolated objective, avoiding
-an objective mismatch but leaving finite-grid resolution error.
-\item \textbf{Noise abstraction.} AWGN is applied to sampled sensor readings
-for one quasi-static curve. It is not a time-domain converter or closed-loop
-MPPT simulation; correlated noise, quantization, filtering, sensor bias,
-actuator limits, and abrupt irradiance transitions are excluded.
+\item \textbf{Estimated, not identified double-diode parameters.} The
+proposal-aligned model now fits the provided STC points and reaches the target
+array MPP at STC. The exact module's double-diode coefficients and full
+measured I--V curves remain unavailable, so \(R_{sh}\), \(n_2\), temperature
+behavior, and diode-current partition are assumptions. The supplied 0.98117
+ideality is used for \(n_1\); the fit repeats across several \(R_{sh}\) values.
+This resolves the scale/model-form mismatch in simulation, not parameter
+identification or independent manufacturer validation.
+\item \textbf{Array-level mismatch assumptions.} Cell mismatch within a module
+is now represented cell by cell, but the array implementation gives every
+module and parallel string the same profile because no module-by-module
+shading map was provided. Reverse avalanche, hot spots, thermal feedback and
+the exact KD213 bypass layout remain unmodeled. Three equal 18-cell bypass
+groups and a 0.7 V drop are assumptions inherited from the notebook.
+\item \textbf{Finite sampled reference.} Grid-convergence output now compares
+2500- and 5000-point curves against a 10000-point reference. This measures
+resolution sensitivity but does not constitute a mathematical continuous
+global-optimum certificate; the tracker still evaluates the interpolated
+sampled objective.
+\item \textbf{Noise and dynamics abstraction.} Static AWGN trials are
+supplemented by irradiance steps and a first-order, slew-limited voltage
+actuator. However, the dynamic proxy's optimizer receives a full
+model-generated noisy P--V curve at each environmental transition. It is not
+a sensor-only online MPPT loop or a circuit-level boost-converter model;
+correlated noise, quantization, sensor bias, switching, and component
+parasitics are not represented.
 \item \textbf{SuGD's finite numerical outcomes.} The method can terminate at
 its iteration cap or stagnate, especially with noisy objectives. Those cases
 are surfaced as stop reasons; they are not called successful merely because
 the loop exited. The reported convergence theorem is not a substitute for
 testing the finite-\(\eta\), finite-iteration implementation.
-\item \textbf{Dataset imbalance.} The original 50 cases have only one uniform
-scenario and 19 clustered/noisy scenarios. The balanced supplement addresses
-counts but is generated from the same assumptions and is not independent
-field data.
+\item \textbf{Data independence.} The original workbook has only one uniform
+scenario and 19 clustered/noisy scenarios. A second 50-case cohort provides
+ten generated cases per regime, but it is synthetic under the same model
+assumptions, not independent measured data. Exact public KD213GX-LP
+parameters/curves were not found; a nearby Kyocera datasheet only supplies an
+explicitly labeled temperature-coefficient proxy.
 \item \textbf{Runtime and complexity.} Objective evaluation counts are
 algorithm-specific, while the measured Python runtime includes interpreter
 and data-structure overhead. Neither is a measured embedded instruction
 count, energy use, memory peak, or hardware timing; the older notebook's
 analytical FLOP/memory estimates should not be read as profiling data.
+\item \textbf{No physical validation.} No controller logs or hardware are
+available. The dynamic actuator is a simulation abstraction; real converter
+settling, switch losses, measured processor timing, memory and energy remain
+unvalidated. Resolving these needs a hardware-in-the-loop or laboratory test.
 \item \textbf{Independent repetitions.} Noise-free SuGD is deterministic, so
-its 30 repeated primary runs reproduce one trajectory per scenario. The
-repeats are useful for protocol parity, but do not constitute 30 independent
-algorithmic random starts.
-\item \textbf{Success threshold.} A 1\% terminal realized-power tolerance is
-an explicit operational criterion selected for this reimplementation; the
-proposal does not provide a fully specified numerical steady-state envelope.
-Different tolerances can change success rates, as the \(\eta\) ablation
-demonstrates.
+its repeated noise-free primary runs reproduce one trajectory per scenario.
+PSO has independent seeded starts and noisy trials have distinct noise
+sequences. The deterministic repeats preserve protocol symmetry but do not
+constitute independent random SuGD starts.
+\item \textbf{Success criterion.} The 1\% terminal realized-power threshold
+is explicit, and success rates are also reported at 0.1, 0.5, 2 and 5\%.
+Success conclusions still depend on the chosen operating tolerance; the
+threshold sensitivity output makes that dependence visible.
 \end{enumerate}
 
 \section{Conclusion}
@@ -367,8 +508,13 @@ fitness samples, its success and mean efficiency decline more than PSO's in
 this protocol, with many SuGD runs stopping through stagnation. Therefore the
 results support a narrow claim about low-evaluation noise-free optimization
 on this sampled 54-cell model, not a general claim of faster, noise-robust
-global MPPT or hardware suitability. The balanced supplement, archived
-inputs, raw run rows, focused tests, and executable commands make that claim
-independently checkable.
+global MPPT or hardware suitability. The added proposal-scale simulation
+reproduces the proposal's STC scale and shows a similar noisy-condition
+failure pattern, but remains dependent on assumed diode, thermal, mismatch,
+and actuator parameters. Threshold, Rsh and curve-grid sensitivity make
+several of those dependencies measurable; they cannot replace exact module
+characterization or physical validation. The balanced supplement, archived
+inputs, raw run rows, focused tests, and executable commands make the
+simulation claims independently checkable.
 
 \end{document}

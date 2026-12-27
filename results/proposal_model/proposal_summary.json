@@ -1,0 +1,170 @@
+{
+  "scenario_count": 50,
+  "trials_per_scenario_condition": 30,
+  "root_seed": 20261227,
+  "conditions": [
+    "noise_free",
+    "50dB",
+    "40dB",
+    "30dB"
+  ],
+  "success_threshold_relative_error_pct": 1.0,
+  "primary_summary": [
+    {
+      "snr_db": "noise_free",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 99.93333333333332,
+      "mean_efficiency_pct": 99.99562096731056,
+      "median_efficiency_pct": 99.99999997008229,
+      "efficiency_q1_pct": 99.99999985995166,
+      "efficiency_q3_pct": 99.99999999322792,
+      "median_convergence_iteration": 1.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.5050505064427853
+    },
+    {
+      "snr_db": "noise_free",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 100.0,
+      "mean_efficiency_pct": 99.99681907010377,
+      "median_efficiency_pct": 99.99952496382654,
+      "efficiency_q1_pct": 99.99729482000473,
+      "efficiency_q3_pct": 99.9996847696539,
+      "median_convergence_iteration": 89.5,
+      "median_iterations": 213.0,
+      "median_fitness_evaluations": 215.0,
+      "median_runtime_ms": 3.3796005154727027
+    },
+    {
+      "snr_db": "50dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 99.86666666666667,
+      "mean_efficiency_pct": 99.9159725273799,
+      "median_efficiency_pct": 99.9648961068732,
+      "efficiency_q1_pct": 99.89770311063262,
+      "efficiency_q3_pct": 99.99279369219818,
+      "median_convergence_iteration": 1.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.481849995092489
+    },
+    {
+      "snr_db": "50dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 97.66666666666667,
+      "mean_efficiency_pct": 98.87261620467373,
+      "median_efficiency_pct": 99.96518535710972,
+      "efficiency_q1_pct": 99.89191201757887,
+      "efficiency_q3_pct": 99.99261282552814,
+      "median_convergence_iteration": 88.0,
+      "median_iterations": 162.0,
+      "median_fitness_evaluations": 164.0,
+      "median_runtime_ms": 2.754750006715767
+    },
+    {
+      "snr_db": "40dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 96.73333333333333,
+      "mean_efficiency_pct": 99.76641146091383,
+      "median_efficiency_pct": 99.88573466810942,
+      "efficiency_q1_pct": 99.68702188880734,
+      "efficiency_q3_pct": 99.97310162523596,
+      "median_convergence_iteration": 2.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.3885999980848283
+    },
+    {
+      "snr_db": "40dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 84.13333333333334,
+      "mean_efficiency_pct": 92.29799998372783,
+      "median_efficiency_pct": 99.83913218392725,
+      "efficiency_q1_pct": 99.48595281460462,
+      "efficiency_q3_pct": 99.96316881008056,
+      "median_convergence_iteration": 85.0,
+      "median_iterations": 137.0,
+      "median_fitness_evaluations": 139.0,
+      "median_runtime_ms": 2.726750011788681
+    },
+    {
+      "snr_db": "30dB",
+      "algorithm": "PSO",
+      "runs": 1500,
+      "success_rate_pct": 74.4,
+      "mean_efficiency_pct": 99.19815866639873,
+      "median_efficiency_pct": 99.65488027218018,
+      "efficiency_q1_pct": 98.96850257596185,
+      "efficiency_q3_pct": 99.93072708392003,
+      "median_convergence_iteration": 3.0,
+      "median_iterations": 35.0,
+      "median_fitness_evaluations": 420.0,
+      "median_runtime_ms": 2.4252000002888963
+    },
+    {
+      "snr_db": "30dB",
+      "algorithm": "SuGD",
+      "runs": 1500,
+      "success_rate_pct": 47.93333333333333,
+      "mean_efficiency_pct": 77.08430220874702,
+      "median_efficiency_pct": 98.84949360036683,
+      "efficiency_q1_pct": 75.37297973001172,
+      "efficiency_q3_pct": 99.78231420246708,
+      "median_convergence_iteration": 77.0,
+      "median_iterations": 157.5,
+      "median_fitness_evaluations": 159.5,
+      "median_runtime_ms": 2.7210499974898994
+    }
+  ],
+  "paired_efficiency_difference": {
+    "noise_free": {
+      "mean_efficiency_difference_pct_points": 0.0011981027932216743,
+      "cluster_bootstrap_95ci_low": -0.00588991437229008,
+      "cluster_bootstrap_95ci_high": 0.01148661238417921
+    },
+    "50dB": {
+      "mean_efficiency_difference_pct_points": -1.0433563227061742,
+      "cluster_bootstrap_95ci_low": -1.8396938753453158,
+      "cluster_bootstrap_95ci_high": -0.3856449765101636
+    },
+    "40dB": {
+      "mean_efficiency_difference_pct_points": -7.468411477185987,
+      "cluster_bootstrap_95ci_low": -9.809228186612375,
+      "cluster_bootstrap_95ci_high": -5.2918258250384245
+    },
+    "30dB": {
+      "mean_efficiency_difference_pct_points": -22.11385645765171,
+      "cluster_bootstrap_95ci_low": -26.6309811737719,
+      "cluster_bootstrap_95ci_high": -18.10586977533042
+    }
+  },
+  "ablation_summary": [],
+  "model": "54-cell fitted double-diode module, identical 10s40p array",
+  "stc_specs_source": "proposal table, not independently verified datasheet",
+  "assumed_ideality_factors": [
+    0.98117,
+    2.0
+  ],
+  "assumed_rsh_module_ohm": 415.405,
+  "balanced_scenario_seed": 123,
+  "dynamic_proxy_rows": 300,
+  "rsh_sensitivity_power_delta_pct_range": [
+    -9.199409094409356,
+    3.2835173322726514
+  ],
+  "grid_convergence_max_abs_power_error_pct_vs_10000": 0.0037391080072797424,
+  "grid_convergence_max_abs_voltage_error_v_vs_10000": 0.716068963759767,
+  "remaining_constraints": [
+    "Exact KD213GX-LP manufacturer diode parameters and I-V curves unavailable.",
+    "Dynamic actuator settings are simulation assumptions, not identified hardware.",
+    "The optimizer accesses model-generated curves at every environmental step.",
+    "No experimental controller, converter, or field validation is included."
+  ]
+}

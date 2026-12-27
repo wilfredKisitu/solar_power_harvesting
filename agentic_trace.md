@@ -71,3 +71,56 @@ private reasoning.
 - No claim is made for KD213GX-LP double-diode fidelity, a DC/DC converter,
   battery, dynamic weather, or field/hardware validation.
 
+## Proposal-scale extension and follow-up
+
+- The proposal reports STC points for a KD213GX-LP-scale module and a 10s40p
+  array, but no verified public target-module double-diode coefficient set or
+  measured I--V curve was found. The nearby Kyocera KD215GX-LPU datasheet
+  (`https://www.enfsolar.com/Product/pdf/Crystalline/5163b2eabaa26.pdf`)
+  supplies only a clearly labeled \(I_{sc}\) temperature-coefficient proxy;
+  it is not evidence for KD213GX-LP.
+- Added `src/mppt_study/proposal_model.py`: fit four positive double-diode
+  equivalent-module parameters to the proposal's four STC constraints, with
+  \(n_1=0.98117\), \(n_2=2\), and nominal \(R_{sh}=415.405\,\Omega\) explicit.
+  The model resolves 54 cell voltages, uses the legacy assumed three
+  18-cell/0.7 V bypass layout, and scales identical modules/strings to 10s40p.
+  It does not claim unique manufacturer parameters.
+- Added `src/mppt_study/proposal_study.py` and the
+  `mppt-proposal-study` command. It runs the balanced synthetic 50-case
+  proposal-scale cohort (30 trials), Rsh sensitivity, 2500/5000/10000-point
+  curve-grid convergence, and a five-regime dynamic actuator proxy. The proxy
+  uses a full model-generated noisy P--V curve at each environmental
+  transition; this is not sensor-only online MPPT or hardware-in-the-loop.
+- Updated `implementation.tex` and `README.md` to distinguish the archived
+  legacy benchmark from calibrated proposal-scale simulations and to classify
+  remaining limitations. The report now reports success-threshold sensitivity
+  instead of treating the 1% criterion as universal.
+- After changing the proposal fit to use the stated \(n_1=0.98117\) and
+  recording the temperature-coefficient provenance, `uv run --extra test
+  pytest -q` passed all 15 tests. `git diff --check` also passed.
+- The corrected full proposal-scale run completed with:
+
+  ```text
+  uv run mppt-proposal-study --output results/proposal_model --trials 30
+  ```
+
+- It produced 12,000 primary rows, 150 Rsh-sensitivity rows, 150 grid-
+  convergence rows, and 300 dynamic actuator-proxy rows. The STC fit residual
+  was below \(1.2\times10^{-15}\) after normalization; the largest absolute
+  2500-vs-10000-point MPP differences across 50 scenarios were 0.00374% in
+  power and 0.7161 V in voltage. Across 150 proxy runs per optimizer, mean
+  integrated energy efficiency was 97.98% for PSO and 93.65% for SuGD, under
+  the stated curve-oracle and actuator assumptions.
+- The calibrated proposal-model 1%-success rates for PSO/SuGD were 99.93%/
+  100% noise-free, 99.87%/97.67% at 50 dB, 96.73%/84.13% at 40 dB, and
+  74.40%/47.93% at 30 dB. The lower SuGD mean efficiency at noisy conditions
+  is retained as a result rather than masked by its comparatively high
+  median.
+- Existing legacy tracking outputs were not rerun; threshold-sensitivity CSVs
+  were derived from their saved case-level records. The proposal run also
+  writes its own threshold-sensitivity CSV and aggregate JSON.
+- No output from the earlier stopped run is used. Remaining empirical
+  limitations are exact target-module parameter identification, measured
+  module/string mismatch and bypass behavior, a sensor-only online MPPT and
+  circuit-level converter model, and physical or field validation.
+

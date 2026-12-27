@@ -20,6 +20,7 @@ test = ["pytest>=8.0"]
 
 [project.scripts]
 mppt-study = "mppt_study.experiments:main"
+mppt-proposal-study = "mppt_study.proposal_study:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

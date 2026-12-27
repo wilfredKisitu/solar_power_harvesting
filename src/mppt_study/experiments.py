@@ -426,6 +426,21 @@ def summarize(primary: pd.DataFrame, ablations: pd.DataFrame, output_dir: Path) 
         median_runtime_ms=("runtime_ms", "median"),
     ).reset_index()
     summaries.to_csv(output_dir / "summary_by_condition.csv", index=False)
+    threshold_rows = []
+    for (snr, algorithm), group in primary.groupby(["snr_db", "algorithm"], sort=False):
+        for tolerance_pct in (0.1, 0.5, 1.0, 2.0, 5.0):
+            threshold_rows.append(
+                {
+                    "snr_db": snr,
+                    "algorithm": algorithm,
+                    "terminal_relative_power_error_tolerance_pct": tolerance_pct,
+                    "success_rate_pct": 100.0
+                    * (group["relative_power_error_pct"] <= tolerance_pct).mean(),
+                }
+            )
+    pd.DataFrame.from_records(threshold_rows).to_csv(
+        output_dir / "success_threshold_sensitivity.csv", index=False
+    )
 
     paired = primary.pivot(
         index=["experiment_id", "trial", "snr_db"],
